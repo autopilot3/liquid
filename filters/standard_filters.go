@@ -262,12 +262,12 @@ func AddStandardFilters(fd FilterDictionary) { // nolint: gocyclo
 		if start < 0 {
 			return s
 		}
-		if start >= len(runes) {
+		if start >= len(runes) || n <= 0 {
 			return ""
 		}
-		end := start + n
-		if end > len(runes) {
-			end = len(runes)
+		end := len(runes)
+		if n < end-start {
+			end = start + n
 		}
 		return string(runes[start:end])
 	})

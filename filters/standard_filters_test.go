@@ -107,6 +107,11 @@ var filterTests = []struct {
 	{`"Liquid" | slice: 2, 5`, "quid"},
 	{`"Liquid" | slice: -3, 2`, "ui"},
 	{`"Привет" | slice: -3, 2`, "ве"},
+	{`"Liquid" | slice: 0, -2`, ""},
+	{`"Liquid" | slice: 2, 0`, ""},
+	{`"Liquid" | slice: -3, -1`, ""},
+	{`"Liquid" | slice: 2, 100`, "quid"},
+	{`"Liquid" | slice: 2, 9223372036854775807`, "quid"},
 
 	{`"a/b/c" | split: '/' | join: '-'`, "a-b-c"},
 	{`"a/b/" | split: '/' | join: '-'`, "a-b"},
