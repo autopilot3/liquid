@@ -54,6 +54,10 @@ func (e *sourceLocError) Cause() error {
 	return e.cause
 }
 
+func (e *sourceLocError) Unwrap() error {
+	return e.cause
+}
+
 func (e *sourceLocError) Path() string {
 	return e.Pathname
 }
@@ -67,7 +71,10 @@ func (e *sourceLocError) Error() string {
 	if e.LineNo > 0 {
 		line = fmt.Sprintf(" (line %d)", e.LineNo)
 	}
-	locative := " in " + e.context
+	locative := ""
+	if e.context != "" {
+		locative = " in " + e.context
+	}
 	if e.Pathname != "" {
 		locative = " in " + e.Pathname
 	}

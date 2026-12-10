@@ -30,6 +30,10 @@ func Parse(source string) (expr Expression, err error) {
 	if err != nil {
 		return nil, err
 	}
+	// a statement selector such as "%assign " parses into a statement, which has no expression
+	if p.val == nil {
+		return nil, SyntaxError(fmt.Sprintf("syntax error in %q", source))
+	}
 	return &expression{p.val}, nil
 }
 

@@ -18,6 +18,100 @@ func TestTemplate_RenderString(t *testing.T) {
 	require.Equal(t, "Hello world", out)
 }
 
+func TestTemplate_RenderRecoversFilterPanic(t *testing.T) {
+	engine := NewEngine()
+	engine.RegisterFilter("boom", func(s string) string {
+		var runes []rune
+		return string(runes[:len(s)-10])
+	})
+	tpl, err := engine.ParseTemplateLocation([]byte(`{{ "hello" | boom }}`), "path1", 1)
+	require.NoError(t, err)
+	_, err = tpl.RenderString(testBindings)
+	var panicErr *PanicError
+	require.ErrorAs(t, err, &panicErr)
+	require.NotEmpty(t, panicErr.Stack)
+	require.Equal(t, "path1", err.Path())
+	require.Equal(t, 1, err.LineNumber())
+	// the message has the location but not the stack
+	require.Equal(t, "Liquid error (line 1): panic: runtime error: slice bounds out of range [:-5] in path1", err.Error())
+
+	tpl, err = engine.ParseString(`{{ "hello" | boom }}`)
+	require.NoError(t, err)
+	_, err = tpl.RenderString(testBindings)
+	require.Equal(t, `Liquid error: panic: runtime error: slice bounds out of range [:-5] in {{ "hello" | boom }}`, err.Error())
+	// FindVariables applies filters too
+	_, err = tpl.FindVariables()
+	require.Equal(t, `Liquid error: panic: runtime error: slice bounds out of range [:-5] in {{ "hello" | boom }}`, err.Error())
+}
+
+func TestTemplate_RecoversTagPanic(t *testing.T) {
+	engine := NewEngine()
+	engine.RegisterTag("boom", func(render.Context) (string, error) {
+		panic("boom")
+	})
+	tpl, err := engine.ParseString(`{% boom %}`)
+	require.NoError(t, err)
+
+	var panicErr *PanicError
+	_, err = tpl.RenderString(testBindings)
+	require.ErrorAs(t, err, &panicErr)
+	require.Equal(t, "Liquid error: panic: boom", err.Error())
+
+	panicErr = nil
+	_, err = tpl.FindVariables()
+	require.ErrorAs(t, err, &panicErr)
+	require.Equal(t, "Liquid error: panic: boom", err.Error())
+}
+
+func TestTemplate_ParseRecoversPanic(t *testing.T) {
+	_, err := NewEngine().Delims("", "", "", "").ParseString("x")
+	var panicErr *PanicError
+	require.ErrorAs(t, err, &panicErr)
+	require.Equal(t, "Liquid error: panic: runtime error: index out of range [2] with length 1", err.Error())
+}
+
+func TestTemplate_StatementSelectorIsNotAnExpression(t *testing.T) {
+	for _, src := range []string{
+		`{{ %assign x = 1 }}`,
+		`{{ %loop x in y }}`,
+		`{% if %assign x = 1 %}{% endif %}`,
+		`{%case {%when 0%}{%endcase%}`,
+	} {
+		_, err := NewEngine().ParseString(src)
+		require.ErrorContains(t, err, "syntax error", src)
+	}
+}
+
+func TestTemplate_CaptureInternalKeys(t *testing.T) {
+	for _, test := range []struct {
+		src          string
+		renderPanics bool
+	}{
+		{
+			src:          `{% capture $LOOP_VARS$ %}x{% endcapture %}{% for a in arr %}{{ a.c }}{% endfor %}`,
+			renderPanics: true,
+		},
+		{
+			src: `{% capture $ASSIGNED_VARS$ %}x{% endcapture %}{% assign y = 1 %}`,
+		},
+		{
+			src: `{% capture $ASSIGNED_VARS$ %}x{% endcapture %}`,
+		},
+	} {
+		tpl, err := NewEngine().ParseString(test.src)
+		require.NoError(t, err, test.src)
+		var panicErr *PanicError
+		_, err = tpl.FindVariables()
+		require.ErrorAs(t, err, &panicErr, test.src)
+		_, err = tpl.RenderString(Bindings{"arr": []int{1}})
+		if test.renderPanics {
+			require.ErrorAs(t, err, &panicErr, test.src)
+		} else {
+			require.NoError(t, err, test.src)
+		}
+	}
+}
+
 func TestTemplate_SetSourcePath(t *testing.T) {
 	engine := NewEngine()
 	engine.RegisterTag("sourcepath", func(c render.Context) (string, error) {

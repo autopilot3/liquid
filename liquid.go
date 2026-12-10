@@ -8,6 +8,7 @@ The liquid package itself is versioned in gopkg.in. Subpackages have no compatib
 package liquid
 
 import (
+	"github.com/autopilot3/liquid/expressions"
 	"github.com/autopilot3/liquid/render"
 	"github.com/autopilot3/liquid/tags"
 )
@@ -32,6 +33,9 @@ type SourceError interface {
 	Path() string
 	LineNumber() int
 }
+
+// PanicError is aliased here because callers import liquid, not liquid/expressions.
+type PanicError = expressions.PanicError
 
 // IterationKeyedMap returns a map whose {% for %} tag iteration values are its keys, instead of [key, value] pairs.
 // Use this to create a Go map with the semantics of a Ruby struct drop.
