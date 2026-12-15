@@ -101,9 +101,6 @@ func (c rendererContext) CountIteration() error {
 	if *c.ctx.iterations > MaxIterations {
 		return errTooManyIterations
 	}
-	if ctx := c.ctx.config.Config.Config.Context(); ctx != nil {
-		return ctx.Err()
-	}
 	return nil
 }
 

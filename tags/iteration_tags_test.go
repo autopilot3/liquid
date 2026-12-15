@@ -111,9 +111,8 @@ var iterationErrorTests = []struct{ in, expected string }{
 	{`{% for a in array | undefined_filter %}{% endfor %}`, "undefined filter"},
 	{`{% for a in array %}{{ a | undefined_filter }}{% endfor %}`, "undefined filter"},
 
-	// render limits
-	{`{% for i in (1..1000001) %}{% endfor %}`, "loops exceed 1000000 iterations"},
-	{`{% for i in (1..1001) %}{% for j in (1..1000) %}{% endfor %}{% endfor %}`, "loops exceed 1000000 iterations"},
+	{`{% for i in (1..100001) %}{% endfor %}`, "loops exceed 100000 iterations"},
+	{`{% for i in (1..101) %}{% for j in (1..1000) %}{% endfor %}{% endfor %}`, "loops exceed 100000 iterations"},
 	{`{% for i in (1..11) %}{{ big }}{% endfor %}`, "rendered content exceeds 10485760 bytes"},
 	{`{% tablerow i in (1..11) %}{{ big }}{% endtablerow %}`, "rendered content exceeds 10485760 bytes"},
 	{`{% capture x %}{{ big }}{{ big }}{% endcapture %}`, "rendered content exceeds 1048576 bytes"},

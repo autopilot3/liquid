@@ -7,7 +7,7 @@ import (
 
 const (
 	MaxOutputSize = 10 * 1024 * 1024
-	MaxIterations = 1000000
+	MaxIterations = 100000
 )
 
 var errTooManyIterations = fmt.Errorf("loops exceed %d iterations", MaxIterations)
