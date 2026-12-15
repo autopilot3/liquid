@@ -18,6 +18,7 @@ import (
 	"strings"
 	"time"
 	"unicode"
+	"unicode/utf8"
 
 	"github.com/osteele/tuesday"
 
@@ -240,7 +241,7 @@ func AddStandardFilters(fd FilterDictionary) { // nolint: gocyclo
 		return strings.Replace(s, old, "", 1)
 	})
 	fd.AddFilter("replace", func(s, old, new string) string {
-		if len(new) > values.MaxVariableSize {
+		if len(new) > len(old) && len(s)+strings.Count(s, old)*(len(new)-len(old)) > values.MaxVariableSize {
 			return s
 		}
 		return strings.ReplaceAll(s, old, new)
@@ -255,27 +256,27 @@ func AddStandardFilters(fd FilterDictionary) { // nolint: gocyclo
 	fd.AddFilter("slice", func(s string, start int, length func(int) int) string {
 		// runes aren't bytes; don't use slice
 		n := length(1)
-		runes := []rune(s)
+		count := utf8.RuneCountInString(s)
 		if start < 0 {
-			start = len(runes) + start
+			start = count + start
 		}
 		if start < 0 {
 			return s
 		}
-		if start >= len(runes) || n <= 0 {
+		if start >= count || n <= 0 {
 			return ""
 		}
-		end := len(runes)
-		if n < end-start {
-			end = start + n
+		from := runeOffset(s, start)
+		if n >= count-start {
+			return s[from:]
 		}
-		return string(runes[start:end])
+		return s[from : from+runeOffset(s[from:], n)]
 	})
 
 	fd.AddFilter("split", splitFilter)
 	fd.AddFilter("strip_html", func(s string) string {
 		// TODO this probably isn't sufficient
-		return regexp.MustCompile(`<.*?>`).ReplaceAllString(s, "")
+		return htmlTagRe.ReplaceAllString(s, "")
 	})
 	fd.AddFilter("strip_newlines", func(s string) string {
 		return strings.ReplaceAll(s, "\n", "")
@@ -291,18 +292,37 @@ func AddStandardFilters(fd FilterDictionary) { // nolint: gocyclo
 		n := length(50)
 		el := ellipsis("...")
 		// runes aren't bytes; don't use slice
-		re := regexp.MustCompile(fmt.Sprintf(`^(.{%d})..{%d,}`, n-len(el), len(el)))
-		return re.ReplaceAllString(s, `$1`+el)
+		if utf8.RuneCountInString(s) <= n {
+			return s
+		}
+		keep := n - utf8.RuneCountInString(el)
+		if keep < 0 {
+			keep = 0
+		}
+		return s[:runeOffset(s, keep)] + el
 	})
 	fd.AddFilter("truncatewords", func(s string, length func(int) int, ellipsis func(string) string) string {
 		el := ellipsis("...")
 		n := length(15)
-		re := regexp.MustCompile(fmt.Sprintf(`^(?:\s*\S+){%d}`, n))
-		m := re.FindString(s)
-		if m == "" {
+		if n <= 0 {
 			return s
 		}
-		return m + el
+		end := 0
+		for words := 0; ; words++ {
+			rest := strings.TrimLeftFunc(s[end:], unicode.IsSpace)
+			if rest == "" {
+				return s
+			}
+			if words == n {
+				return s[:end] + el
+			}
+			end = len(s) - len(rest)
+			if i := strings.IndexFunc(rest, unicode.IsSpace); i >= 0 {
+				end += i
+			} else {
+				end = len(s)
+			}
+		}
 	})
 	fd.AddFilter("upcase", func(s, suffix string) string {
 		return strings.ToUpper(s)
@@ -423,15 +443,33 @@ func toBytes(value interface{}) []byte {
 	}
 }
 
-func joinFilter(a []interface{}, sep func(string) string) interface{} {
+func joinFilter(a []interface{}, sep func(string) string) (interface{}, error) {
 	ss := make([]string, 0, len(a))
 	s := sep(" ")
+	size := 0
 	for _, v := range a {
 		if v != nil {
-			ss = append(ss, fmt.Sprint(v))
+			item := fmt.Sprint(v)
+			size += len(item) + len(s)
+			if size > values.MaxVariableSize {
+				return nil, fmt.Errorf("result exceeds %d bytes", values.MaxVariableSize)
+			}
+			ss = append(ss, item)
 		}
 	}
-	return strings.Join(ss, s)
+	return strings.Join(ss, s), nil
+}
+
+var htmlTagRe = regexp.MustCompile(`<.*?>`)
+
+func runeOffset(s string, n int) int {
+	for i := range s {
+		if n == 0 {
+			return i
+		}
+		n--
+	}
+	return len(s)
 }
 
 func reverseFilter(a []interface{}) interface{} {
