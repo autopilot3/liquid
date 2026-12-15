@@ -3,6 +3,7 @@ package tags
 import (
 	"fmt"
 	"io"
+	"math"
 	"reflect"
 	"sort"
 
@@ -146,6 +147,9 @@ loop:
 
 func makeLoopDecorator(tagName string, loop expressions.Loop) loopDecorator {
 	if tagName == "tablerow" {
+		if loop.Cols <= 0 {
+			return tableRowDecorator(math.MaxUint32)
+		}
 		return tableRowDecorator(loop.Cols)
 	}
 	return forLoopDecorator{}

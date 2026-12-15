@@ -96,6 +96,8 @@ var iterationTests = []struct{ in, expected string }{
 		`<tr class="row1"><td class="col1">Cool Shirt</td><td class="col2">Alien Poster</td></tr>
 		 <tr class="row2"><td class="col1">Batman Poster</td><td class="col2">Bullseye Shirt</td></tr>
 	  	 <tr class="row3"><td class="col1">Another Classic Vinyl</td><td class="col2">Awesome Jeans</td></tr>`},
+	{`{% tablerow i in (1..2) cols:0 %}{{ i }}{% endtablerow %}`, `<tr class="row1"><td class="col1">1</td><td class="col2">2</td></tr>`},
+	{`{% tablerow i in (1..2) cols:-1 %}{{ i }}{% endtablerow %}`, `<tr class="row1"><td class="col1">1</td><td class="col2">2</td></tr>`},
 }
 
 var iterationSyntaxErrorTests = []struct{ in, expected string }{
