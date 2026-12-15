@@ -4,6 +4,7 @@ import (
 	gocontext "context"
 	"fmt"
 	"os"
+	"strings"
 	"testing"
 	"time"
 
@@ -13,6 +14,7 @@ import (
 
 	"github.com/autopilot3/ap3-types-go/types/date"
 	"github.com/autopilot3/liquid/expressions"
+	"github.com/autopilot3/liquid/values"
 )
 
 var filterTests = []struct {
@@ -112,6 +114,8 @@ var filterTests = []struct {
 	{`"Liquid" | slice: -3, -1`, ""},
 	{`"Liquid" | slice: 2, 100`, "quid"},
 	{`"Liquid" | slice: 2, 9223372036854775807`, "quid"},
+	{`"Привет" | slice: 1, 100`, "ривет"},
+	{`"Привет" | slice: -1`, "т"},
 
 	{`"a/b/c" | split: '/' | join: '-'`, "a-b-c"},
 	{`"a/b/" | split: '/' | join: '-'`, "a-b"},
@@ -136,6 +140,10 @@ var filterTests = []struct {
 	{`"Ground control to Major Tom." | truncate: 25, ", and so on"`, "Ground control, and so on"},
 	{`"Ground control to Major Tom." | truncate: 20, ""`, "Ground control to Ma"},
 	{`"Ground" | truncate: 20`, "Ground"},
+	{`"Ground control to Major Tom." | truncate: 2`, "..."},
+	{`"Ground control to Major Tom." | truncate: 100000000`, "Ground control to Major Tom."},
+	{`"Привет мир" | truncate: 7`, "Прив..."},
+	{`string_with_newlines | truncate: 8`, "\nHell..."},
 	{`"Ground control to Major Tom." | truncatewords: 3`, "Ground control to..."},
 	{`"Ground control to Major Tom." | truncatewords: 3, "--"`, "Ground control to--"},
 	{`"Ground control to Major Tom." | truncatewords: 3, ""`, "Ground control to"},
@@ -144,6 +152,9 @@ var filterTests = []struct {
 	{`"  Ground" | truncatewords: 3, ""`, "  Ground"},
 	{`"" | truncatewords: 3, ""`, ""},
 	{`"  " | truncatewords: 3, ""`, "  "},
+	{`"Ground" | truncatewords: 3`, "Ground"},
+	{`"Ground control to " | truncatewords: 3`, "Ground control to "},
+	{`"Ground control to Major Tom." | truncatewords: 1001`, "Ground control to Major Tom."},
 
 	{`"Parker Moore" | upcase`, "PARKER MOORE"},
 	{`"          So much room for activities!          " | strip`, "So much room for activities!"},
@@ -153,6 +164,14 @@ var filterTests = []struct {
 	{`"%27Stop%21%27+said+Fred" | url_decode`, "'Stop!' said Fred"},
 	{`"john@liquid.com" | url_encode`, "john%40liquid.com"},
 	{`"Tetsuro Takara" | url_encode`, "Tetsuro+Takara"},
+
+	// results over MaxVariableSize return the input
+	{`big_string | replace: "a", "aa" | size`, values.MaxVariableSize},
+	{`big_string | replace: "", "a" | size`, values.MaxVariableSize},
+	{`big_escapable | escape | size`, values.MaxVariableSize},
+	{`big_escapable | escape_once | size`, values.MaxVariableSize},
+	{`big_escapable | newline_to_br | size`, values.MaxVariableSize},
+	{`big_escapable | url_encode | size`, values.MaxVariableSize},
 
 	// number filters
 	{`"45" | to_number`, 45},
@@ -376,6 +395,8 @@ var filterTestBindings = map[string]interface{}{
 		{"weight": nil},
 	},
 	"string_with_newlines": "\nHello\nthere\n",
+	"big_string":           strings.Repeat("a", values.MaxVariableSize),
+	"big_escapable":        strings.Repeat("&\n", values.MaxVariableSize/2),
 	"dup_ints":             []int{1, 2, 1, 3},
 	"dup_strings":          []string{"one", "two", "one", "three"},
 
@@ -432,6 +453,15 @@ func TestFilters(t *testing.T) {
 			require.Equalf(t, expected, actual, test.in)
 		})
 	}
+}
+
+func TestJoinTooBig(t *testing.T) {
+	cfg := expressions.NewConfig(gocontext.Background())
+	AddStandardFilters(&cfg)
+	context := expressions.NewContext(filterTestBindings, cfg)
+
+	_, err := expressions.EvaluateString(`big_string | split: "" | join: "aa"`, context)
+	require.ErrorContains(t, err, "result exceeds")
 }
 
 func timeMustParse(s string) time.Time {
