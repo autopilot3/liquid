@@ -12,15 +12,15 @@ type nodeContext struct {
 	bindings          map[string]interface{}
 	config            Config
 	findVariablesOnly bool
-	budget            *renderBudget
+	iterations        *int
 }
 
 // newNodeContext creates a new evaluation context.
 func newNodeContext(scope map[string]interface{}, c Config) nodeContext {
 	return nodeContext{
-		bindings: copyBindings(scope),
-		config:   c,
-		budget:   &renderBudget{},
+		bindings:   copyBindings(scope),
+		config:     c,
+		iterations: new(int),
 	}
 }
 
@@ -40,25 +40,8 @@ func newFindVariablesNodeContext(c Config) nodeContext {
 		bindings:          make(map[string]interface{}),
 		config:            c,
 		findVariablesOnly: true,
-		budget:            &renderBudget{},
+		iterations:        new(int),
 	}
-}
-
-// countIteration counts a loop iteration against the render budget,
-// and stops the render once the budget or the engine context is exhausted.
-func (c nodeContext) countIteration() error {
-	c.budget.iterations++
-	if c.budget.iterations > MaxIterations {
-		return errTooManyIterations
-	}
-	if ctx := c.config.Config.Config.Context(); ctx != nil {
-		select {
-		case <-ctx.Done():
-			return ctx.Err()
-		default:
-		}
-	}
-	return nil
 }
 
 // Evaluate evaluates an expression within the template context.

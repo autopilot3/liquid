@@ -58,8 +58,6 @@ type Context interface {
 	SetLoopVar(name string, sourceName string) int
 	RemoveLoopVar(key int)
 	SetVar(name string)
-	// CountIteration is called once per loop iteration. It errors once the render's
-	// iteration budget is spent or the engine context is done.
 	CountIteration() error
 }
 
@@ -99,7 +97,14 @@ func (c rendererContext) RemoveLoopVar(key int) {
 }
 
 func (c rendererContext) CountIteration() error {
-	return c.ctx.countIteration()
+	*c.ctx.iterations++
+	if *c.ctx.iterations > MaxIterations {
+		return errTooManyIterations
+	}
+	if ctx := c.ctx.config.Config.Config.Context(); ctx != nil {
+		return ctx.Err()
+	}
+	return nil
 }
 
 func (c rendererContext) Errorf(format string, a ...interface{}) Error {
@@ -160,7 +165,7 @@ func (c rendererContext) RenderFile(filename string, b map[string]interface{}) (
 	return "", errors.New("RenderFile is deprecated and removed")
 }
 
-// InnerString renders the children to a string of at most values.MaxVariableSize bytes.
+// InnerString renders the children to a string.
 func (c rendererContext) InnerString() (string, error) {
 	buf := new(bytes.Buffer)
 	if err := c.RenderChildren(&limitWriter{w: buf, max: values.MaxVariableSize}); err != nil {

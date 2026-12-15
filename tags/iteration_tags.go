@@ -110,7 +110,7 @@ func (loop loopRenderer) render(w io.Writer, ctx render.Context) error {
 loop:
 	for i, len := 0, iter.Len(); i < len; i++ {
 		if err := ctx.CountIteration(); err != nil {
-			return err // wrapped with the loop's location by BlockNode.render
+			return err
 		}
 		ctx.Set(loop.Variable, iter.Index(i))
 		ctx.Set(forloopVarName, map[string]interface{}{
