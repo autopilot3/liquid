@@ -88,6 +88,8 @@ var filterTests = []struct {
 
 	// string filters
 	{`"Take my protein pills and put my helmet on" | replace: "my", "your"`, "Take your protein pills and put your helmet on"},
+	{`big_string | replace: "a", "aa" | size`, values.MaxVariableSize},
+	{`big_string | replace: "", "a" | size`, values.MaxVariableSize},
 	{`"Take my protein pills and put my helmet on" | replace_first: "my", "your"`, "Take your protein pills and put my helmet on"},
 	{`"/my/fancy/url" | append: ".html"`, "/my/fancy/url.html"},
 	{`"website.com" | append: "/index.html"`, "website.com/index.html"},
@@ -165,10 +167,6 @@ var filterTests = []struct {
 	{`"%27Stop%21%27+said+Fred" | url_decode`, "'Stop!' said Fred"},
 	{`"john@liquid.com" | url_encode`, "john%40liquid.com"},
 	{`"Tetsuro Takara" | url_encode`, "Tetsuro+Takara"},
-
-	// results over MaxVariableSize return the input
-	{`big_string | replace: "a", "aa" | size`, values.MaxVariableSize},
-	{`big_string | replace: "", "a" | size`, values.MaxVariableSize},
 
 	// number filters
 	{`"45" | to_number`, 45},

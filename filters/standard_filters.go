@@ -240,7 +240,12 @@ func AddStandardFilters(fd FilterDictionary) { // nolint: gocyclo
 	fd.AddFilter("remove_first", func(s, old string) string {
 		return strings.Replace(s, old, "", 1)
 	})
-	fd.AddFilter("replace", cappedReplaceAll)
+	fd.AddFilter("replace", func(s, old, new string) string {
+		if len(s)+strings.Count(s, old)*(len(new)-len(old)) > values.MaxVariableSize {
+			return s
+		}
+		return strings.ReplaceAll(s, old, new)
+	})
 	fd.AddFilter("replace_first", func(s, old, new string) string {
 		if len(new) > values.MaxVariableSize {
 			return s
@@ -249,7 +254,7 @@ func AddStandardFilters(fd FilterDictionary) { // nolint: gocyclo
 	})
 	fd.AddFilter("sort_natural", sortNaturalFilter)
 	fd.AddFilter("slice", func(s string, start int, length func(int) int) string {
-		// runes aren't bytes; walk runes instead of copying s into a []rune
+		// runes aren't bytes; don't use slice
 		n := length(1)
 		count := utf8.RuneCountInString(s)
 		if start < 0 {
@@ -304,18 +309,18 @@ func AddStandardFilters(fd FilterDictionary) { // nolint: gocyclo
 		}
 		end := 0
 		for words := 0; ; words++ {
-			start := strings.IndexFunc(s[end:], isNotSpace)
-			if start < 0 {
-				return s // n words or fewer
+			rest := strings.TrimLeftFunc(s[end:], unicode.IsSpace)
+			if rest == "" {
+				return s
 			}
 			if words == n {
 				return s[:end] + el
 			}
-			start += end
-			if end = strings.IndexFunc(s[start:], unicode.IsSpace); end < 0 {
-				end = len(s)
+			end = len(s) - len(rest)
+			if i := strings.IndexFunc(rest, unicode.IsSpace); i >= 0 {
+				end += i
 			} else {
-				end += start
+				end = len(s)
 			}
 		}
 	})
@@ -447,7 +452,7 @@ func joinFilter(a []interface{}, sep func(string) string) (interface{}, error) {
 			item := fmt.Sprint(v)
 			size += len(item) + len(s)
 			if size > values.MaxVariableSize {
-				return nil, errTooBig
+				return nil, fmt.Errorf("result exceeds %d bytes", values.MaxVariableSize)
 			}
 			ss = append(ss, item)
 		}
@@ -455,20 +460,8 @@ func joinFilter(a []interface{}, sep func(string) string) (interface{}, error) {
 	return strings.Join(ss, s), nil
 }
 
-var errTooBig = fmt.Errorf("result exceeds %d bytes", values.MaxVariableSize)
-
 var htmlTagRe = regexp.MustCompile(`<.*?>`)
 
-// cappedReplaceAll is strings.ReplaceAll that returns s unchanged when the result would exceed MaxVariableSize.
-// The size is computed first, as a small s and old can still produce a huge result.
-func cappedReplaceAll(s, old, new string) string {
-	if size := len(s) + strings.Count(s, old)*(len(new)-len(old)); size > values.MaxVariableSize {
-		return s
-	}
-	return strings.ReplaceAll(s, old, new)
-}
-
-// runeOffset returns the byte offset of the n-th rune of s.
 func runeOffset(s string, n int) int {
 	for i := range s {
 		if n == 0 {
@@ -477,10 +470,6 @@ func runeOffset(s string, n int) int {
 		n--
 	}
 	return len(s)
-}
-
-func isNotSpace(r rune) bool {
-	return !unicode.IsSpace(r)
 }
 
 func reverseFilter(a []interface{}) interface{} {
