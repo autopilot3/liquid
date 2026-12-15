@@ -8,6 +8,10 @@ import (
 	"github.com/autopilot3/liquid/expressions"
 )
 
+// MaxBlockDepth limits block nesting. Compiling and rendering recurse per level,
+// so very deep nesting overflows the goroutine stack, which is fatal and can't be recovered.
+const MaxBlockDepth = 100
+
 // Parse parses a source template. It returns an AST root, that can be compiled and evaluated.
 func (c Config) Parse(source string, loc SourceLoc) (ASTNode, Error) {
 	tokens := Scan(source, loc, c.Delims)
@@ -72,6 +76,9 @@ func (c Config) parseTokens(tokens []Token) (ASTNode, Error) { // nolint: gocycl
 					}
 					return nil, Errorf(tok, "%s not inside %s%s", tok.Name, strings.Join(cs.ParentTags(), " or "), suffix)
 				case cs.IsBlockStart():
+					if len(stack) >= MaxBlockDepth {
+						return nil, Errorf(tok, "blocks nested deeper than %d", MaxBlockDepth)
+					}
 					push := func() {
 						stack = append(stack, frame{syntax: sd, node: bn, ap: ap})
 						sd, bn = cs, &ASTBlock{Token: tok, syntax: cs}
