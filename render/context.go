@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/autopilot3/liquid/expressions"
+	"github.com/autopilot3/liquid/values"
 )
 
 // Context provides the rendering context for a tag renderer.
@@ -57,6 +58,7 @@ type Context interface {
 	SetLoopVar(name string, sourceName string) int
 	RemoveLoopVar(key int)
 	SetVar(name string)
+	CountIteration() error
 }
 
 type rendererContext struct {
@@ -92,6 +94,14 @@ func (c rendererContext) RemoveLoopVar(key int) {
 	if ok {
 		loopVars.(*expressions.LoopVarsStack).Remove(key)
 	}
+}
+
+func (c rendererContext) CountIteration() error {
+	*c.ctx.iterations++
+	if *c.ctx.iterations > MaxIterations {
+		return errTooManyIterations
+	}
+	return nil
 }
 
 func (c rendererContext) Errorf(format string, a ...interface{}) Error {
@@ -155,7 +165,7 @@ func (c rendererContext) RenderFile(filename string, b map[string]interface{}) (
 // InnerString renders the children to a string.
 func (c rendererContext) InnerString() (string, error) {
 	buf := new(bytes.Buffer)
-	if err := c.RenderChildren(buf); err != nil {
+	if err := c.RenderChildren(&limitWriter{w: buf, max: values.MaxVariableSize}); err != nil {
 		return "", err
 	}
 	return buf.String(), nil

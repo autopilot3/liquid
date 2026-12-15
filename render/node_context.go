@@ -12,13 +12,15 @@ type nodeContext struct {
 	bindings          map[string]interface{}
 	config            Config
 	findVariablesOnly bool
+	iterations        *int
 }
 
 // newNodeContext creates a new evaluation context.
 func newNodeContext(scope map[string]interface{}, c Config) nodeContext {
 	return nodeContext{
-		bindings: copyBindings(scope),
-		config:   c,
+		bindings:   copyBindings(scope),
+		config:     c,
+		iterations: new(int),
 	}
 }
 
@@ -38,6 +40,7 @@ func newFindVariablesNodeContext(c Config) nodeContext {
 		bindings:          make(map[string]interface{}),
 		config:            c,
 		findVariablesOnly: true,
+		iterations:        new(int),
 	}
 }
 
