@@ -241,7 +241,7 @@ func AddStandardFilters(fd FilterDictionary) { // nolint: gocyclo
 		return strings.Replace(s, old, "", 1)
 	})
 	fd.AddFilter("replace", func(s, old, new string) string {
-		if len(s)+strings.Count(s, old)*(len(new)-len(old)) > values.MaxVariableSize {
+		if len(new) > len(old) && len(s)+strings.Count(s, old)*(len(new)-len(old)) > values.MaxVariableSize {
 			return s
 		}
 		return strings.ReplaceAll(s, old, new)
