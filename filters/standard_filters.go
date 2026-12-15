@@ -221,14 +221,12 @@ func AddStandardFilters(fd FilterDictionary) { // nolint: gocyclo
 	fd.AddFilter("downcase", func(s, suffix string) string {
 		return strings.ToLower(s)
 	})
-	fd.AddFilter("escape", func(s string) string {
-		return capped(s, html.EscapeString(s))
-	})
+	fd.AddFilter("escape", html.EscapeString)
 	fd.AddFilter("escape_once", func(s, suffix string) string {
-		return capped(s, html.EscapeString(html.UnescapeString(s)))
+		return html.EscapeString(html.UnescapeString(s))
 	})
 	fd.AddFilter("newline_to_br", func(s string) string {
-		return replaceAll(s, "\n", "<br />")
+		return strings.ReplaceAll(s, "\n", "<br />")
 	})
 	fd.AddFilter("prepend", func(s, prefix string) string {
 		if len(s)+len(prefix) > values.MaxVariableSize {
@@ -242,7 +240,7 @@ func AddStandardFilters(fd FilterDictionary) { // nolint: gocyclo
 	fd.AddFilter("remove_first", func(s, old string) string {
 		return strings.Replace(s, old, "", 1)
 	})
-	fd.AddFilter("replace", replaceAll)
+	fd.AddFilter("replace", cappedReplaceAll)
 	fd.AddFilter("replace_first", func(s, old, new string) string {
 		if len(new) > values.MaxVariableSize {
 			return s
@@ -306,28 +304,25 @@ func AddStandardFilters(fd FilterDictionary) { // nolint: gocyclo
 		}
 		end := 0
 		for words := 0; ; words++ {
-			start := end
-			for start < len(s) && isSpace(s[start]) {
-				start++
-			}
-			if start == len(s) {
+			start := strings.IndexFunc(s[end:], isNotSpace)
+			if start < 0 {
 				return s // n words or fewer
 			}
 			if words == n {
 				return s[:end] + el
 			}
-			end = start
-			for end < len(s) && !isSpace(s[end]) {
-				end++
+			start += end
+			if end = strings.IndexFunc(s[start:], unicode.IsSpace); end < 0 {
+				end = len(s)
+			} else {
+				end += start
 			}
 		}
 	})
 	fd.AddFilter("upcase", func(s, suffix string) string {
 		return strings.ToUpper(s)
 	})
-	fd.AddFilter("url_encode", func(s string) string {
-		return capped(s, url.QueryEscape(s))
-	})
+	fd.AddFilter("url_encode", url.QueryEscape)
 	fd.AddFilter("url_decode", url.QueryUnescape)
 
 	// debugging filters
@@ -464,21 +459,13 @@ var errTooBig = fmt.Errorf("result exceeds %d bytes", values.MaxVariableSize)
 
 var htmlTagRe = regexp.MustCompile(`<.*?>`)
 
-// replaceAll is strings.ReplaceAll that returns s unchanged when the result would exceed MaxVariableSize.
+// cappedReplaceAll is strings.ReplaceAll that returns s unchanged when the result would exceed MaxVariableSize.
 // The size is computed first, as a small s and old can still produce a huge result.
-func replaceAll(s, old, new string) string {
+func cappedReplaceAll(s, old, new string) string {
 	if size := len(s) + strings.Count(s, old)*(len(new)-len(old)); size > values.MaxVariableSize {
 		return s
 	}
 	return strings.ReplaceAll(s, old, new)
-}
-
-// capped returns result, or s when result exceeds MaxVariableSize, so chained filters can't keep growing.
-func capped(s, result string) string {
-	if len(result) > values.MaxVariableSize {
-		return s
-	}
-	return result
 }
 
 // runeOffset returns the byte offset of the n-th rune of s.
@@ -492,9 +479,8 @@ func runeOffset(s string, n int) int {
 	return len(s)
 }
 
-// isSpace matches the ASCII whitespace of regexp's \s.
-func isSpace(c byte) bool {
-	return c == ' ' || c == '\t' || c == '\n' || c == '\f' || c == '\r'
+func isNotSpace(r rune) bool {
+	return !unicode.IsSpace(r)
 }
 
 func reverseFilter(a []interface{}) interface{} {

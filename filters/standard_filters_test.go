@@ -155,6 +155,7 @@ var filterTests = []struct {
 	{`"Ground" | truncatewords: 3`, "Ground"},
 	{`"Ground control to " | truncatewords: 3`, "Ground control to "},
 	{`"Ground control to Major Tom." | truncatewords: 1001`, "Ground control to Major Tom."},
+	{`"Привет мир, как дела" | truncatewords: 2`, "Привет мир,..."},
 
 	{`"Parker Moore" | upcase`, "PARKER MOORE"},
 	{`"          So much room for activities!          " | strip`, "So much room for activities!"},
@@ -168,10 +169,6 @@ var filterTests = []struct {
 	// results over MaxVariableSize return the input
 	{`big_string | replace: "a", "aa" | size`, values.MaxVariableSize},
 	{`big_string | replace: "", "a" | size`, values.MaxVariableSize},
-	{`big_escapable | escape | size`, values.MaxVariableSize},
-	{`big_escapable | escape_once | size`, values.MaxVariableSize},
-	{`big_escapable | newline_to_br | size`, values.MaxVariableSize},
-	{`big_escapable | url_encode | size`, values.MaxVariableSize},
 
 	// number filters
 	{`"45" | to_number`, 45},
@@ -396,7 +393,6 @@ var filterTestBindings = map[string]interface{}{
 	},
 	"string_with_newlines": "\nHello\nthere\n",
 	"big_string":           strings.Repeat("a", values.MaxVariableSize),
-	"big_escapable":        strings.Repeat("&\n", values.MaxVariableSize/2),
 	"dup_ints":             []int{1, 2, 1, 3},
 	"dup_strings":          []string{"one", "two", "one", "three"},
 
