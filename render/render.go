@@ -9,17 +9,23 @@ import (
 	"time"
 
 	"github.com/autopilot3/liquid/expressions"
+	"github.com/autopilot3/liquid/parser"
 	"github.com/autopilot3/liquid/values"
 )
 
 // Render renders the render tree.
 func Render(node Node, w io.Writer, vars map[string]interface{}, c Config) Error {
-	tw := trimWriter{w: w}
+	lw := &limitWriter{w: w, max: MaxOutputSize, tooBig: errOutputTooBig}
+	tw := trimWriter{w: lw}
 	if err := node.render(&tw, newNodeContext(vars, c)); err != nil {
 		return err
 	}
 	if err := tw.Flush(); err != nil {
-		panic(err)
+		return wrapRenderError(err, parser.Token{})
+	}
+	if lw.err != nil {
+		// a tag ignored the write error
+		return wrapRenderError(lw.err, parser.Token{})
 	}
 	return nil
 }
@@ -55,7 +61,7 @@ func (c nodeContext) RenderSequence(w io.Writer, seq []Node) Error {
 		}
 	}
 	if err := tw.Flush(); err != nil {
-		panic(err)
+		return wrapRenderError(err, parser.Token{})
 	}
 	return nil
 }

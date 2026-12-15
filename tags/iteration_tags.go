@@ -109,6 +109,9 @@ func (loop loopRenderer) render(w io.Writer, ctx render.Context) error {
 	cycleMap := map[string]int{}
 loop:
 	for i, len := 0, iter.Len(); i < len; i++ {
+		if err := ctx.CountIteration(); err != nil {
+			return err // wrapped with the loop's location by BlockNode.render
+		}
 		ctx.Set(loop.Variable, iter.Index(i))
 		ctx.Set(forloopVarName, map[string]interface{}{
 			"first":   i == 0,
@@ -120,9 +123,13 @@ loop:
 			"length":  len,
 			".cycles": cycleMap,
 		})
-		loop.before(w, i)
+		if err := loop.before(w, i); err != nil {
+			return err
+		}
 		err := ctx.RenderChildren(w)
-		loop.after(w, i, len)
+		if afterErr := loop.after(w, i, len); afterErr != nil && err == nil {
+			return afterErr
+		}
 		switch {
 		case err == nil:
 		// fall through
@@ -145,40 +152,39 @@ func makeLoopDecorator(tagName string, loop expressions.Loop) loopDecorator {
 }
 
 type loopDecorator interface {
-	before(io.Writer, int)
-	after(io.Writer, int, int)
+	before(io.Writer, int) error
+	after(io.Writer, int, int) error
 }
 
 type forLoopDecorator struct{}
 
-func (d forLoopDecorator) before(io.Writer, int)     {}
-func (d forLoopDecorator) after(io.Writer, int, int) {}
+func (d forLoopDecorator) before(io.Writer, int) error     { return nil }
+func (d forLoopDecorator) after(io.Writer, int, int) error { return nil }
 
 type tableRowDecorator int
 
-func (c tableRowDecorator) before(w io.Writer, i int) {
+func (c tableRowDecorator) before(w io.Writer, i int) error {
 	cols := int(c)
 	row, col := i/cols, i%cols
 	if col == 0 {
 		if _, err := fmt.Fprintf(w, `<tr class="row%d">`, row+1); err != nil {
-			panic(err)
+			return err
 		}
 	}
-	if _, err := fmt.Fprintf(w, `<td class="col%d">`, col+1); err != nil {
-		panic(err)
-	}
+	_, err := fmt.Fprintf(w, `<td class="col%d">`, col+1)
+	return err
 }
 
-func (c tableRowDecorator) after(w io.Writer, i, len int) {
+func (c tableRowDecorator) after(w io.Writer, i, len int) error {
 	cols := int(c)
 	if _, err := io.WriteString(w, `</td>`); err != nil {
-		panic(err)
+		return err
 	}
 	if (i+1)%cols == 0 || i+1 == len {
-		if _, err := io.WriteString(w, `</tr>`); err != nil {
-			panic(err)
-		}
+		_, err := io.WriteString(w, `</tr>`)
+		return err
 	}
+	return nil
 }
 
 func applyLoopModifiers(loop expressions.Loop, iter iterable) iterable {

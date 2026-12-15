@@ -110,6 +110,14 @@ var iterationErrorTests = []struct{ in, expected string }{
 	{`{% cycle 'a', 'b' %}`, "cycle must be within a forloop"},
 	{`{% for a in array | undefined_filter %}{% endfor %}`, "undefined filter"},
 	{`{% for a in array %}{{ a | undefined_filter }}{% endfor %}`, "undefined filter"},
+
+	// render limits
+	{`{% for i in (1..1000001) %}{% endfor %}`, "loops exceed 1000000 iterations"},
+	{`{% for i in (1..1001) %}{% for j in (1..1000) %}{% endfor %}{% endfor %}`, "loops exceed 1000000 iterations"},
+	{`{% for i in (1..11) %}{{ big }}{% endfor %}`, "output exceeds 10485760 bytes"},
+	{`{% tablerow i in (1..11) %}{{ big }}{% endtablerow %}`, "output exceeds 10485760 bytes"},
+	{`{% capture x %}{{ big }}{{ big }}{% endcapture %}`, "captured content exceeds 1048576 bytes"},
+	{`{% assign x = "aaaaaaaaaa" %}{% for i in (1..30) %}{% capture x %}{{ x }}{{ x }}{% endcapture %}{% endfor %}`, "captured content exceeds"},
 }
 
 var iterationTestBindings = map[string]interface{}{
@@ -118,6 +126,7 @@ var iterationTestBindings = map[string]interface{}{
 	"map":       map[string]interface{}{"a": 1},
 	"keyed_map": IterationKeyedMap(map[string]interface{}{"a": 1, "b": 2}),
 	"map_slice": yaml.MapSlice{{Key: "a", Value: 1}, {Key: "b", Value: 2}},
+	"big":       strings.Repeat("a", 1024*1024),
 	"products": []string{
 		"Cool Shirt", "Alien Poster", "Batman Poster", "Bullseye Shirt", "Another Classic Vinyl", "Awesome Jeans",
 	},

@@ -2,6 +2,7 @@ package liquid
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -85,6 +86,13 @@ func TestEngine_ParseAndRender_errors(t *testing.T) {
 	require.Error(t, err)
 	_, err = NewEngine().ParseAndRenderString("{% a | undefined_filter %}", emptyBindings)
 	require.Error(t, err)
+}
+
+func TestEngine_ParseAndRender_canceledContext(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	_, err := NewEngineWithContext(ctx).ParseAndRenderString("{% for i in (1..2000) %}{% endfor %}", emptyBindings)
+	require.ErrorIs(t, err, context.Canceled)
 }
 
 func BenchmarkEngine_Parse(b *testing.B) {
