@@ -31,6 +31,7 @@ func (g blockSyntaxFake) TagName() string      { return string(g) }
 var parseErrorTests = []struct{ in, expected string }{
 	{"{% if test %}", `unterminated "if" block`},
 	{"{% if test %}{% endunless %}", "not inside unless"},
+	{strings.Repeat("{% if test %}", MaxBlockDepth+1), "blocks nested deeper than 100"},
 	// TODO tag syntax could specify statement type to catch these in parser
 	// {"{{ syntax error }}", "syntax error"},
 	// {"{% for syntax error %}{% endfor %}", "syntax error"},
@@ -46,6 +47,7 @@ var parserTests = []struct{ in string }{
 
 	{`{% comment %}{% if true %}{% endcomment %}`},
 	{`{% raw %}{% if true %}{% endraw %}`},
+	{strings.Repeat("{% if test %}", MaxBlockDepth) + strings.Repeat("{% endif %}", MaxBlockDepth)},
 }
 
 func TestParseErrors(t *testing.T) {
