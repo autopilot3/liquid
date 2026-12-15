@@ -163,12 +163,8 @@ func (c rendererContext) RenderFile(filename string, b map[string]interface{}) (
 // InnerString renders the children to a string of at most values.MaxVariableSize bytes.
 func (c rendererContext) InnerString() (string, error) {
 	buf := new(bytes.Buffer)
-	lw := &limitWriter{w: buf, max: values.MaxVariableSize, tooBig: errCaptureTooBig}
-	if err := c.RenderChildren(lw); err != nil {
+	if err := c.RenderChildren(&limitWriter{w: buf, max: values.MaxVariableSize}); err != nil {
 		return "", err
-	}
-	if lw.err != nil {
-		return "", c.WrapError(lw.err)
 	}
 	return buf.String(), nil
 }

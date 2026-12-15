@@ -127,12 +127,12 @@ loop:
 			return err
 		}
 		err := ctx.RenderChildren(w)
-		if afterErr := loop.after(w, i, len); afterErr != nil && err == nil {
-			return afterErr
-		}
+		afterErr := loop.after(w, i, len)
 		switch {
 		case err == nil:
-		// fall through
+			if afterErr != nil {
+				return afterErr
+			}
 		case err.Cause() == errLoopBreak:
 			break loop
 		case err.Cause() == errLoopContinueLoop:

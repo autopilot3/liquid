@@ -51,9 +51,11 @@ func (c nodeContext) countIteration() error {
 	if c.budget.iterations > MaxIterations {
 		return errTooManyIterations
 	}
-	if c.budget.iterations%cancelCheckInterval == 0 {
-		if ctx := c.config.Config.Config.Context(); ctx != nil {
+	if ctx := c.config.Config.Config.Context(); ctx != nil {
+		select {
+		case <-ctx.Done():
 			return ctx.Err()
+		default:
 		}
 	}
 	return nil

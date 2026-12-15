@@ -114,10 +114,10 @@ var iterationErrorTests = []struct{ in, expected string }{
 	// render limits
 	{`{% for i in (1..1000001) %}{% endfor %}`, "loops exceed 1000000 iterations"},
 	{`{% for i in (1..1001) %}{% for j in (1..1000) %}{% endfor %}{% endfor %}`, "loops exceed 1000000 iterations"},
-	{`{% for i in (1..11) %}{{ big }}{% endfor %}`, "output exceeds 10485760 bytes"},
-	{`{% tablerow i in (1..11) %}{{ big }}{% endtablerow %}`, "output exceeds 10485760 bytes"},
-	{`{% capture x %}{{ big }}{{ big }}{% endcapture %}`, "captured content exceeds 1048576 bytes"},
-	{`{% assign x = "aaaaaaaaaa" %}{% for i in (1..30) %}{% capture x %}{{ x }}{{ x }}{% endcapture %}{% endfor %}`, "captured content exceeds"},
+	{`{% for i in (1..11) %}{{ big }}{% endfor %}`, "rendered content exceeds 10485760 bytes"},
+	{`{% tablerow i in (1..11) %}{{ big }}{% endtablerow %}`, "rendered content exceeds 10485760 bytes"},
+	{`{% capture x %}{{ big }}{{ big }}{% endcapture %}`, "rendered content exceeds 1048576 bytes"},
+	{`{% assign x = "aaaaaaaaaa" %}{% for i in (1..30) %}{% capture x %}{{ x }}{{ x }}{% endcapture %}{% endfor %}`, "rendered content exceeds 1048576 bytes"},
 }
 
 var iterationTestBindings = map[string]interface{}{

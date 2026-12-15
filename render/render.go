@@ -15,17 +15,12 @@ import (
 
 // Render renders the render tree.
 func Render(node Node, w io.Writer, vars map[string]interface{}, c Config) Error {
-	lw := &limitWriter{w: w, max: MaxOutputSize, tooBig: errOutputTooBig}
-	tw := trimWriter{w: lw}
+	tw := trimWriter{w: &limitWriter{w: w, max: MaxOutputSize}}
 	if err := node.render(&tw, newNodeContext(vars, c)); err != nil {
 		return err
 	}
 	if err := tw.Flush(); err != nil {
 		return wrapRenderError(err, parser.Token{})
-	}
-	if lw.err != nil {
-		// a tag ignored the write error
-		return wrapRenderError(lw.err, parser.Token{})
 	}
 	return nil
 }
